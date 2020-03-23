@@ -62,6 +62,7 @@ public List<Object> handleResultSets(Statement stmt) throws SQLException {
 ```
 ### getFirstResultSet
 **DefaultResultSetHandler#getFirstResultSet**
+
     |----ResultSetWrapper#new
 ```java
 public ResultSetWrapper(ResultSet rs, Configuration configuration) throws SQLException {
