@@ -142,6 +142,35 @@ private void handleRowValuesForSimpleResultMap(ResultSetWrapper rsw, ResultMap r
 		}
 	}
 ```
+### createResultObject创建要映射的PO类对象
+**DefaultResultSetHandler#createResultObject**
+```java
+private Object createResultObject(ResultSetWrapper rsw, ResultMap resultMap, ResultLoaderMap lazyLoader,
+			String columnPrefix) throws SQLException {
+		this.useConstructorMappings = false; // reset previous mapping result
+		final List<Class<?>> constructorArgTypes = new ArrayList<>();
+		final List<Object> constructorArgs = new ArrayList<>();
+		// 创建结果映射的PO类对象
+		Object resultObject = createResultObject(rsw, resultMap, constructorArgTypes, constructorArgs, columnPrefix);
+		if (resultObject != null && !hasTypeHandlerForResultObject(rsw, resultMap.getType())) {
+			// 获取要映射的PO类的属性信息
+			final List<ResultMapping> propertyMappings = resultMap.getPropertyResultMappings();
+			for (ResultMapping propertyMapping : propertyMappings) {
+				// issue gcode #109 && issue #149
+				// 延迟加载处理
+				if (propertyMapping.getNestedQueryId() != null && propertyMapping.isLazy()) {
+					// 通过动态代理工厂，创建延迟加载的代理对象
+					resultObject = configuration.getProxyFactory().createProxy(resultObject, lazyLoader, configuration,
+							objectFactory, constructorArgTypes, constructorArgs);
+					break;
+				}
+			}
+		}
+		this.useConstructorMappings = resultObject != null && !constructorArgTypes.isEmpty(); // set current mapping
+																								// result
+		return resultObject;
+	}
+```
 ### getRowValue将查询结果封装到POJO中
 **DefaultResultSetHandler#getRowValue**
 ```java
@@ -167,6 +196,8 @@ private Object getRowValue(ResultSetWrapper rsw, ResultMap resultMap, String col
 		return rowValue;
 	}
 ```
+
+
 ### applyAutomaticMappings根据columnName和type属性名映射赋值
 **DefaultResultSetHandler#applyAutomaticMappings**
 ```java
