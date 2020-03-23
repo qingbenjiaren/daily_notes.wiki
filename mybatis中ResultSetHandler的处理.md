@@ -167,4 +167,26 @@ private Object getRowValue(ResultSetWrapper rsw, ResultMap resultMap, String col
 		return rowValue;
 	}
 ```
+### applyAutomaticMappings根据columnName和type属性名映射赋值
+**DefaultResultSetHandler#applyAutomaticMappings**
+```java
+private boolean applyAutomaticMappings(ResultSetWrapper rsw, ResultMap resultMap, MetaObject metaObject,
+			String columnPrefix) throws SQLException {
+		List<UnMappedColumnAutoMapping> autoMapping = createAutomaticMappings(rsw, resultMap, metaObject, columnPrefix);
+		boolean foundValues = false;
+		if (!autoMapping.isEmpty()) {
+			for (UnMappedColumnAutoMapping mapping : autoMapping) {
+				final Object value = mapping.typeHandler.getResult(rsw.getResultSet(), mapping.column);
+				if (value != null) {
+					foundValues = true;
+				}
+				if (value != null || (configuration.isCallSettersOnNulls() && !mapping.primitive)) {
+					// gcode issue #377, call setter on nulls (value is not 'found')
+					metaObject.setValue(mapping.property, value);
+				}
+			}
+		}
+		return foundValues;
+	}
+```
 
