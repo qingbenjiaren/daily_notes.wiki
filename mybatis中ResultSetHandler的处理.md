@@ -78,4 +78,93 @@ public ResultSetWrapper(ResultSet rs, Configuration configuration) throws SQLExc
     }
   }
 ```
+### handleResultSet
+**DefaultResultSetHandler#handleResultSet**
+```java
+private void handleResultSet(ResultSetWrapper rsw, ResultMap resultMap, List<Object> multipleResults,
+			ResultMapping parentMapping) throws SQLException {
+		try {
+			// 处理嵌套结果映射
+			if (parentMapping != null) {
+				handleRowValues(rsw, resultMap, null, RowBounds.DEFAULT, parentMapping);
+			} else {
+				// 第一次一般来说resultHandler为空，则创建DefaultResultHandler来处理结果
+				if (resultHandler == null) {
+					DefaultResultHandler defaultResultHandler = new DefaultResultHandler(objectFactory);
+					// 处理行数据，其实就是完成结果映射
+					handleRowValues(rsw, resultMap, defaultResultHandler, rowBounds, null);
+					
+					multipleResults.add(defaultResultHandler.getResultList());
+				} else {
+					handleRowValues(rsw, resultMap, resultHandler, rowBounds, null);
+				}
+			}
+		} finally {
+			// issue #228 (close resultsets)
+			closeResultSet(rsw.getResultSet());
+		}
+	}
+```
+### handleRowValues
+**DefaultResultSetHandler#handleRowValues**
+```java
+public void handleRowValues(ResultSetWrapper rsw, ResultMap resultMap, ResultHandler<?> resultHandler,
+			RowBounds rowBounds, ResultMapping parentMapping) throws SQLException {
+		// 是否有内置嵌套的结果映射
+		if (resultMap.hasNestedResultMaps()) {
+			ensureNoRowBounds();
+			checkResultHandler();
+			// 嵌套结果映射
+			handleRowValuesForNestedResultMap(rsw, resultMap, resultHandler, rowBounds, parentMapping);
+		} else {
+			// 简单结果映射
+			handleRowValuesForSimpleResultMap(rsw, resultMap, resultHandler, rowBounds, parentMapping);
+		}
+	}
+```
+### handleRowValuesForSimpleResultMap简单结果映射
+**DefaultResultSetHandler#handleRowValuesForSimpleResultMap**
+```java
+private void handleRowValuesForSimpleResultMap(ResultSetWrapper rsw, ResultMap resultMap,
+			ResultHandler<?> resultHandler, RowBounds rowBounds, ResultMapping parentMapping) throws SQLException {
+		DefaultResultContext<Object> resultContext = new DefaultResultContext<>();
+		// 获取结果集信息
+		ResultSet resultSet = rsw.getResultSet();
+		// 使用rowBounds的分页信息，进行逻辑分页（也就是在内存中分页）
+		skipRows(resultSet, rowBounds);
+		while (shouldProcessMoreRows(resultContext, rowBounds) && !resultSet.isClosed() && resultSet.next()) {
+			// 通过<resultMap>标签的子标签<discriminator>对结果映射进行鉴别
+			ResultMap discriminatedResultMap = resolveDiscriminatedResultMap(resultSet, resultMap, null);
+			// 将查询结果封装到POJO中
+			Object rowValue = getRowValue(rsw, discriminatedResultMap, null);
+			// 处理对象嵌套的映射关系
+			storeObject(resultHandler, resultContext, rowValue, parentMapping, resultSet);
+		}
+	}
+```
+### getRowValue将查询结果封装到POJO中
+**DefaultResultSetHandler#getRowValue**
+```java
+private Object getRowValue(ResultSetWrapper rsw, ResultMap resultMap, String columnPrefix) throws SQLException {
+		// 延迟加载的映射信息
+		final ResultLoaderMap lazyLoader = new ResultLoaderMap();
+		// 创建要映射的PO类对象
+		Object rowValue = createResultObject(rsw, resultMap, lazyLoader, columnPrefix);
+		if (rowValue != null && !hasTypeHandlerForResultObject(rsw, resultMap.getType())) {
+			final MetaObject metaObject = configuration.newMetaObject(rowValue);
+			boolean foundValues = this.useConstructorMappings;
+			// 是否应用自动映射，也就是通过resultType进行映射
+			if (shouldApplyAutomaticMappings(resultMap, false)) {
+				// 根据columnName和type属性名映射赋值
+				foundValues = applyAutomaticMappings(rsw, resultMap, metaObject, columnPrefix) || foundValues;
+			}
+			// 根据我们配置ResultMap的column和property映射赋值
+			// 如果映射存在nestedQueryId，会调用getNestedQueryMappingValue方法获取返回值
+			foundValues = applyPropertyMappings(rsw, resultMap, metaObject, lazyLoader, columnPrefix) || foundValues;
+			foundValues = lazyLoader.size() > 0 || foundValues;
+			rowValue = foundValues || configuration.isReturnInstanceForEmptyRow() ? rowValue : null;
+		}
+		return rowValue;
+	}
+```
 
