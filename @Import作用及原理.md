@@ -120,3 +120,18 @@ private void processImports(ConfigurationClass configClass, SourceClass currentS
 		}
 	}
 ```
+#### 源码解析
+**循环解析导入类**
+```java
+for (SourceClass candidate : importCandidates) {
+... ...
+}
+```
+##### ImportSelector
+**最终会递归调用selectImports返回的类名集合
+> springboot返回的是spring.factory里面的内容
+```java
+String[] importClassNames = selector.selectImports(currentSourceClass.getMetadata());
+							Collection<SourceClass> importSourceClasses = asSourceClasses(importClassNames, exclusionFilter);
+							processImports(configClass, currentSourceClass, importSourceClasses, exclusionFilter, false);
+```
