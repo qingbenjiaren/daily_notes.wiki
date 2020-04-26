@@ -132,6 +132,6 @@ for (SourceClass candidate : importCandidates) {
 > springboot返回的是spring.factory里面的内容
 ```java
 String[] importClassNames = selector.selectImports(currentSourceClass.getMetadata());
-							Collection<SourceClass> importSourceClasses = asSourceClasses(importClassNames, exclusionFilter);
-							processImports(configClass, currentSourceClass, importSourceClasses, exclusionFilter, false);
+Collection<SourceClass> importSourceClasses = asSourceClasses(importClassNames, exclusionFilter);
+processImports(configClass, currentSourceClass, importSourceClasses, exclusionFilter, false);
 ```
