@@ -128,10 +128,16 @@ for (SourceClass candidate : importCandidates) {
 }
 ```
 ##### ImportSelector
-**最终会递归调用selectImports返回的类名集合
-> springboot返回的是spring.factory里面的内容
+**最终会递归调用selectImports返回的类名集合**
+> springboot返回的是spring.factory里面的内容，这里可以选择自己实现ImportSelector
 ```java
 String[] importClassNames = selector.selectImports(currentSourceClass.getMetadata());
 Collection<SourceClass> importSourceClasses = asSourceClasses(importClassNames, exclusionFilter);
 processImports(configClass, currentSourceClass, importSourceClasses, exclusionFilter, false);
 ```
+
+##### ImportBeanDefinitionRegistrar
+- ImportBeanDefinitionRegistrar类只能通过其他类@Import的方式来加载，通常是启动类或配置类。
+
+##### process it as an @Configuration class
+
