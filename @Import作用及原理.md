@@ -49,3 +49,6 @@ public @interface Import {
     - 允许导入Configuration类、ImportSelector实现类、ImportBeanDefinitionRegistrar实现类以及普通的component类
 - 可以对bean（@Bean）本身进行自动装配，也可以对声明bean的配置类实例进行自动装配。
 - 可以在类级别或作为元注释声明。
+### @Import原理
+**源码入口**
+ConfigurationClassParser# 
