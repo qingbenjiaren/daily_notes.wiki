@@ -1,5 +1,197 @@
-# 简介（开课吧老雷）
-Javassist 是一个开源的分析、编辑和创建 Java 字节码的类库。**一般情况下，对字节码文件进行修改是需要使用虚拟机指令的。而使用 Javassist，可以直接使用 java 编码的形式，而 不需要了解虚拟机指令，就能动态改变类的结构，或者动态生成类。**
+# Javaassit
+Javassist 是一个开源的分析、编辑和创建 Java 字节码的类库。**一般情况下，对字节码文件进行修改是需要使用虚拟机指令的。而使用 Javassist，可以直接使用 java 编码的形式，而不需要了解虚拟机指令，就能动态改变类的结构，或者动态生成类。**
+  
+有个老几看着javassist，java妹妹几个字脱口而出，哈哈。不过这是题外话，下面先去浏览一下javassist的官网。
   
 ## 官网的简介
- Javassist（Java编程助手）使Java字节码操作变得简单。它是一个用Java编辑字节码的类库。它使Java程序可以在运行时定义新类，并在JVM加载它时修改类文件。与其他类似的字节码编辑器不同，Javassist提供了两个级别的API：源级别和字节代码级别。如果用户使用源代码级API，则他们可以在不了解Java字节码规范的情况下编辑类文件。整个API仅使用Java语言的词汇进行设计。您甚至可以以源文本的形式指定插入的字节码。Javassist可以即时对其进行编译。另一方面，字节码级别的API允许用户像其他编辑器一样直接编辑类文件。
+ Javassist（Java编程助手）使Java字节码操作变得简单。它是一个用Java编辑字节码的**类库**。它使Java程序可以在运行时定义新类，并在JVM加载它时修改类文件。与其他类似的字节码编辑器不同，Javassist提供了两个级别的API：源级别和字节代码级别。如果用户使用源代码级API，则他们可以在不了解Java字节码规范的情况下编辑类文件。整个API仅使用Java语言的词汇进行设计。您甚至可以以源文本的形式指定插入的字节码。Javassist可以即时对其进行编译。另一方面，字节码级别的API允许用户像其他编辑器一样直接编辑类文件。
+
+## Reading and writing bytecode
+Javassist is a class library for dealing with Java bytecode. Java bytecode is stored in a binary file called a class file. Each class file contains one Java class or interface.
+The class Javassist.CtClass is an abstract representation of a class file. A CtClass (compile-time class) object is a handle for dealing with a class file. The following program is a very simple example:
+```java
+ClassPool pool = ClassPool.getDefault();
+CtClass cc = pool.get("test.Rectangle");
+cc.setSuperclass(pool.get("test.Point"));
+cc.writeFile();
+```
+该程序首先获得一个ClassPool对象，该对象使用Javassist控制字节码的修改。 ClassPool对象是代表类文件的CtClass对象的容器。 它按需读取用于构造CtClass对象的类文件，并记录构造的对象以响应以后的访问。 要修改类的定义，用户必须首先从ClassPool对象获得对表示该类的CtClass对象的引用。 ClassPool中的get（）用于此目的。 在上面显示的程序中，代表类test.Rectangle的CtClass对象是从ClassPool对象获得的，并将其分配给变量cc。 getDefault（）返回的ClassPool对象搜索默认的系统搜索路径。
+  
+From the implementation viewpoint, ClassPool is a hash table of CtClass objects, which uses the class names as keys. get() in ClassPool searches this hash table to find a CtClass object associated with the specified key. If such a CtClass object is not found, get() reads a class file to construct a new CtClass object, which is recorded in the hash table and then returned as the resulting value of get().
+  
+The CtClass object obtained from a ClassPool object can be modified (details of how to modify a CtClass will be presented later). In the example above, it is modified so that the superclass of test.Rectangle is changed into a class test.Point. This change is reflected on the original class file when writeFile() in CtClass() is finally called.
+  
+writeFile() translates the CtClass object into a class file and writes it on a local disk. Javassist also provides a method for directly obtaining the modified bytecode. To obtain the bytecode, call toBytecode():
+···java
+byte[] b = cc.toBytecode();
+```
+You can directly load the CtClass as well:
+···java
+Class clazz = cc.toClass();
+```
+toClass（）向当前线程请求上下文类加载器，以加载CtClass表示的类文件。 它返回一个代表加载的类的java.lang.Class对象。
+  
+### Defining a new class
+To define a new class from scratch, makeClass() must be called on a ClassPool.
+```java
+ClassPool pool = ClassPool.getDefault();
+CtClass cc = pool.makeClass("Point");
+```
+This program defines a class Point including no members. Member methods of Point can be created with factory methods declared in CtNewMethod and appended to Point with addMethod() in CtClass.
+
+### Frozen classes
+If a CtClass object is converted into a class file by writeFile(), toClass(), or toBytecode(), Javassist freezes that CtClass object. Further modifications of that CtClass object are not permitted. This is for warning the developers when they attempt to modify a class file that has been already loaded since the JVM does not allow reloading a class.
+  
+A frozen CtClass can be defrost so that modifications of the class definition will be permitted. For example,
+```java
+CtClasss cc = ...;
+    :
+cc.writeFile();
+cc.defrost();
+cc.setSuperclass(...);    // OK since the class is not frozen.
+```
+After defrost() is called, the CtClass object can be modified again.
+如果将ClassPool.doPruning设置为true，则Javassist冻结该对象时，Javassist会修剪CtClass对象中包含的数据结构。 为了减少内存消耗，修剪会丢弃该对象中不必要的属性（attribute_info结构）。 例如，丢弃Code_attribute结构（方法主体）。 因此，修剪CtClass对象后，除方法名称，签名和注释外，方法的字节码不可访问。 修剪后的CtClass对象不能再次解冻。 ClassPool.doPruning的默认值为false。
+To disallow pruning a particular CtClass, stopPruning() must be called on that object in advance:
+```java
+CtClasss cc = ...;
+cc.stopPruning(true);
+    :
+cc.writeFile();                             // convert to a class file.
+// cc is not pruned.
+```
+The CtClass object cc is not pruned. Thus it can be defrost after writeFile() is called.
+  
+### Class search path
+The default ClassPool returned by a static method ClassPool.getDefault() searches the same path that the underlying JVM (Java virtual machine) has.**If a program is running on a web application server such as JBoss and Tomcat, the ClassPool object may not be able to find user classes**since such a web application server uses multiple class loaders as well as the system class loader.In that case, an additional class path must be registered to the ClassPool. Suppose that pool refers to a ClassPool object:
+```java
+pool.insertClassPath(new ClassClassPath(this.getClass()));
+```
+This statement registers the class path that was used for loading the class of the object that this refers to. You can use any Class object as an argument instead of this.getClass(). The class path used for loading the class represented by that Class object is registered.
+  
+You can register a directory name as the class search path. For example, the following code adds a directory /usr/local/javalib to the search path:
+```java
+ClassPool pool = ClassPool.getDefault();
+pool.insertClassPath("/usr/local/javalib");
+```
+The search path that the users can add is not only a directory but also a URL:
+```java
+ClassPool pool = ClassPool.getDefault();
+ClassPath cp = new URLClassPath("www.javassist.org", 80, "/java/", "org.javassist.");
+pool.insertClassPath(cp);
+```
+This program adds "http://www.javassist.org:80/java/" to the class search path. This URL is used only for searching classes belonging to a package org.javassist. For example, to load a class org.javassist.test.Main, its class file will be obtained from:
+> http://www.javassist.org:80/java/org/javassist/test/Main.class
+  
+Furthermore, you can directly give a byte array to a ClassPool object and construct a CtClass object from that array. To do this, use ByteArrayClassPath. For example,
+```java
+ClassPool cp = ClassPool.getDefault();
+byte[] b = a byte array;
+String name = class name;
+cp.insertClassPath(new ByteArrayClassPath(name, b));
+CtClass cc = cp.get(name);
+```
+The obtained CtClass object represents a class defined by the class file specified by b. The ClassPool reads a class file from the given ByteArrayClassPath if get() is called and the class name given to get() is equal to one specified by name.
+  
+If you do not know the fully-qualified name of the class, then you can use makeClass() in ClassPool:
+```java
+ClassPool cp = ClassPool.getDefault();
+InputStream ins = an input stream for reading a class file;
+CtClass cc = cp.makeClass(ins);
+```
+makeClass() returns the CtClass object constructed from the given input stream. You can use makeClass() for eagerly feeding class files to the ClassPool object. This might improve performance if the search path includes a large jar file. Since a ClassPool object reads a class file on demand, it might repeatedly search the whole jar file for every class file. makeClass() can be used for optimizing this search. The CtClass constructed by makeClass() is kept in the ClassPool object and the class file is never read again.
+  
+## ClassPool
+A ClassPool object is a container of CtClass objects. Once a CtClass object is created, it is recorded in a ClassPool for ever. This is because a compiler may need to access the CtClass object later when it compiles source code that refers to the class represented by that CtClass.
+  
+例如，假设将新方法getter（）添加到表示Point类的CtClass对象。 后来，程序尝试编译源代码，包括在Point中对getter（）的方法调用，并将编译后的代码用作方法的主体，并将其添加到另一个Line类中。 如果代表Point的CtClass对象丢失，则编译器无法编译对getter（）的方法调用。 请注意，原始类定义不包括getter（）。 因此，为了正确地编译这样的方法调用，ClassPool必须在程序执行期间始终包含CtClass的所有实例。
+  
+### Avoid out of memory
+This specification of ClassPool may cause huge memory consumption if the number of CtClass objects becomes amazingly large (this rarely happens since Javassist tries to reduce memory consumption in various ways). To avoid this problem, you can explicitly remove an unnecessary CtClass object from the ClassPool. If you call detach() on a CtClass object, then that CtClass object is removed from the ClassPool. For example,
+```java
+CtClass cc = ... ;
+cc.writeFile();
+cc.detach();
+```
+You must not call any method on that CtClass object after detach() is called. However, you can call get() on ClassPool to make a new instance of CtClass representing the same class. If you call get(), the ClassPool reads a class file again and newly creates a CtClass object, which is returned by get().
+  
+Another idea is to occasionally replace a ClassPool with a new one and discard the old one. If an old ClassPool is garbage collected, the CtClass objects included in that ClassPool are also garbage collected. To create a new instance of ClassPool, execute the following code snippet:
+```java
+ClassPool cp = new ClassPool(true);
+// if needed, append an extra search path by appendClassPath()
+```
+这将创建一个ClassPool对象，其行为与ClassPool.getDefault（）返回的默认ClassPool相同。 请注意，ClassPool.getDefault（）是为方便起见而提供的单例工厂方法。 尽管它保留了一个ClassPool实例并重用了它，但它以与上面所示相同的方式创建了一个ClassPool对象。 getDefault（）返回的ClassPool对象没有特殊作用。 getDefault（）是一种便捷方法。
+  
+Note that new ClassPool(true) is a convenient constructor, which constructs a ClassPool object and appends the system search path to it. Calling that constructor is equivalent to the following code:
+```java
+ClassPool cp = new ClassPool();
+cp.appendSystemPath();  // or append another path by appendClassPath()
+```
+  
+### Cascaded ClassPools
+**If a program is running on a web application server,**creating multiple instances of ClassPool might be necessary; an instance of ClassPool should be created for each class loader (i.e. container). The program should create a ClassPool object by not calling getDefault() but a constructor of ClassPool.
+  
+Multiple ClassPool objects can be cascaded like java.lang.ClassLoader. For example,
+```java
+ClassPool parent = ClassPool.getDefault();
+ClassPool child = new ClassPool(parent);
+child.insertClassPath("./classes");
+```
+If child.get() is called, the child ClassPool first delegates to the parent ClassPool. If the parent ClassPool fails to find a class file, then the child ClassPool attempts to find a class file under the ./classes directory.
+  
+If child.childFirstLookup is true, the child ClassPool attempts to find a class file before delegating to the parent ClassPool. For example,
+```java
+ClassPool parent = ClassPool.getDefault();
+ClassPool child = new ClassPool(parent);
+child.appendSystemPath();         // the same class path as the default one.
+child.childFirstLookup = true;    // changes the behavior of the child.
+```
+  
+### Changing a class name for defining a new class
+A new class can be defined as a copy of an existing class. The program below does that:
+```java
+ClassPool pool = ClassPool.getDefault();
+CtClass cc = pool.get("Point");
+cc.setName("Pair");
+```
+This program first obtains the CtClass object for class Point. Then it calls setName() to give a new name Pair to that CtClass object. After this call, all occurrences of the class name in the class definition represented by that CtClass object are changed from Point to Pair. The other part of the class definition does not change.
+  
+Note that setName() in CtClass changes a record in the ClassPool object. From the implementation viewpoint, a ClassPool object is a hash table of CtClass objects. setName() changes the key associated to the CtClass object in the hash table. The key is changed from the original class name to the new class name.
+  
+Therefore, if get("Point") is later called on the ClassPool object again, then it never returns the CtClass object that the variable cc refers to. The ClassPool object reads a class file Point.class again and it constructs a new CtClass object for class Point. This is because the CtClass object associated with the name Point does not exist any more. See the followings:
+```java
+ClassPool pool = ClassPool.getDefault();
+CtClass cc = pool.get("Point");
+CtClass cc1 = pool.get("Point");   // cc1 is identical to cc.
+cc.setName("Pair");
+CtClass cc2 = pool.get("Pair");    // cc2 is identical to cc.
+CtClass cc3 = pool.get("Point");   // cc3 is not identical to cc.
+```
+cc1 and cc2 refer to the same instance of CtClass that cc does whereas cc3 does not. Note that, after cc.setName("Pair") is executed, the CtClass object that cc and cc1 refer to represents the Pair class.
+  
+The ClassPool object is used to maintain one-to-one mapping between classes and CtClass objects. Javassist never allows two distinct CtClass objects to represent the same class unless two independent ClassPool are created. This is a significant feature for consistent program transformation.
+  
+To create another copy of the default instance of ClassPool, which is returned by ClassPool.getDefault(), execute the following code snippet (this code was already shown above):
+```java
+ClassPool cp = new ClassPool(true);
+```
+If you have two ClassPool objects, then you can obtain, from each ClassPool, a distinct CtClass object representing the same class file. You can differently modify these CtClass objects to generate different versions of the class.
+  
+## Renaming a frozen class for defining a new class
+Once a CtClass object is converted into a class file by writeFile() or toBytecode(), Javassist rejects further modifications of that CtClass object. Hence, after the CtClass object representing Point class is converted into a class file, you cannot define Pair class as a copy of Point since executing setName() on Point is rejected. The following code snippet is wrong:
+```java
+ClassPool pool = ClassPool.getDefault();
+CtClass cc = pool.get("Point");
+cc.writeFile();
+cc.setName("Pair");    // wrong since writeFile() has been called.
+```
+To avoid this restriction, you should call getAndRename() in ClassPool. For example,
+```java
+ClassPool pool = ClassPool.getDefault();
+CtClass cc = pool.get("Point");
+cc.writeFile();
+CtClass cc2 = pool.getAndRename("Point", "Pair");
+```
+If getAndRename() is called, the ClassPool first reads Point.class for creating a new CtClass object representing Point class. However, it renames that CtClass object from Point to Pair before it records that CtClass object in a hash table. Thus getAndRename() can be executed after writeFile() or toBytecode() is called on the the CtClass object representing Point class.
+ss
+
