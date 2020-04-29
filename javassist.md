@@ -17,7 +17,7 @@ cc.writeFile();
 ```
 该程序首先获得一个ClassPool对象，该对象使用Javassist控制字节码的修改。 ClassPool对象是代表类文件的CtClass对象的容器。 它按需读取用于构造CtClass对象的类文件，并记录构造的对象以响应以后的访问。 要修改类的定义，用户必须首先从ClassPool对象获得对表示该类的CtClass对象的引用。 ClassPool中的get（）用于此目的。 在上面显示的程序中，代表类test.Rectangle的CtClass对象是从ClassPool对象获得的，并将其分配给变量cc。 getDefault（）返回的ClassPool对象搜索默认的系统搜索路径。
   
-From the implementation viewpoint, ClassPool is a hash table of CtClass objects, which uses the class names as keys. get() in ClassPool searches this hash table to find a CtClass object associated with the specified key. If such a CtClass object is not found, get() reads a class file to construct a new CtClass object, which is recorded in the hash table and then returned as the resulting value of get().
+From the implementation viewpoint, ClassPool is a **hash table of CtClass objects**, which uses the class names as keys. get() in ClassPool searches this hash table to find a CtClass object associated with the specified key. If such a CtClass object is not found, get() reads a class file to construct a new CtClass object, which is recorded in the hash table and then returned as the resulting value of get().
   
 The CtClass object obtained from a ClassPool object can be modified (details of how to modify a CtClass will be presented later). In the example above, it is modified so that the superclass of test.Rectangle is changed into a class test.Point. This change is reflected on the original class file when writeFile() in CtClass() is finally called.
   
