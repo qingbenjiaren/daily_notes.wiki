@@ -267,6 +267,8 @@ Multiple class loaders form a tree structure. Each class loader except the boots
   
 Furthermore, if a class loader CL requested to load a class C (the initiator of C) delegates to the parent class loader PL, then the class loader CL is never requested to load any classes referred to in the definition of the class C. CL is not the initiator of those classes. Instead, the parent class loader PL becomes their initiators and it is requested to load them. The classes that the definition of a class C referes to are loaded by the real loader of C.
   
+> 感觉有点重要，翻译一下**此外，如果类加载器CL请求加载类C（C的发起方）委托给父类加载器PL，则类加载器CL永远不会被请求加载类C的定义中引用的任何类。CL不是这些类的发起方。相反，父类加载器PL成为它们的发起程序，并被请求加载它们。C类的定义引用的类由C的实际加载程序加载。**
+  
 To understand this behavior, let's consider the following example.
 ```java
 public class Point {    // loaded by PL
