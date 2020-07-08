@@ -18,3 +18,8 @@
 <dubbo:reference id="someService" version="0.0.1" interface="com.melo.SomeService"/>
 <dubbo:reference id="someService" version="0.0.2" interface="com.melo.SomeService"/>
 ```
+
+### protocol
+**dubbo为什么不适合传输大文件**
+为什么不能传大包?
+因 dubbo 协议采用单一长连接，如果每次请求的数据包大小为 500KByte，假设网络为千兆网卡(1024Mbit=128MByte) [3:1]，每条连接最大 7MByte(不同的环境可能不一样，供参考)，单个服务提供者的 TPS(每秒处理事务数)最大为：128MByte / 500KByte = 262。单个消费者调用单个服务提供者的 TPS(每秒处理事务数)最大为：7MByte / 500KByte = 14。如果能接受，可以考虑使用，否则网络将成为瓶颈。
