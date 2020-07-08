@@ -3,7 +3,7 @@
   
 来看看具体的例子
   
-···java
+```java
 // checks that the map does not contain references to itself because
 // iterating over map entries will cause a stackoverflow error
     private static void ensureNoSelfReferences(Object value) {
